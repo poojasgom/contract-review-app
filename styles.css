@@ -1,0 +1,155 @@
+:root {
+  --navy: #0B1B3A;
+  --navy-2: #1F2D4A;
+  --muted: #3B4A68;
+  --orange: #F97316;
+  --orange-text: #C2410C;
+  --orange-tint: #FFF1E6;
+  --bg: #EEF1F6;
+  --line: #E3E8F0;
+  --border: #D5DCE8;
+  --surface-2: #F6F8FB;
+  --viewer-bg: #DDE3EE;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; overflow: hidden;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg); color: var(--navy);
+}
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Header */
+.topbar {
+  flex: none; height: 64px; padding: 0 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--navy); border-bottom: 3px solid var(--orange);
+}
+.brand { display: flex; align-items: center; gap: 12px; color: #fff; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.tagline { font-size: 13px; color: #C9D3E6; }
+
+/* Layout: two independently scrolling panels */
+.layout {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px;
+  padding: 24px;
+}
+.panel {
+  min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; border: 1px solid var(--border); border-radius: 14px;
+}
+.panel-head {
+  flex: none; min-height: 69px; padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.panel h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.hint { font-size: 12.5px; color: var(--muted); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 5px 10px; border-radius: 999px;
+  background: var(--orange-tint); color: #9A3412;
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.chip #file-name { overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.chip-size { font-weight: 500; opacity: .85; }
+
+.btn-outline {
+  flex: none; height: 44px; padding: 0 16px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--navy);
+  background: #fff; border: 1.5px solid var(--navy); border-radius: 8px;
+}
+.btn-outline:hover { background: var(--navy); color: #fff; }
+
+/* Viewer */
+.viewer { flex: 1; min-height: 0; display: flex; background: var(--viewer-bg); position: relative; }
+.pdf-viewer { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+
+.dropzone {
+  flex: 1; margin: 24px; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  text-align: center; cursor: pointer;
+  background: rgba(255,255,255,.55); border: 2px dashed #9AA8C2; border-radius: 12px;
+  transition: background .15s, border-color .15s;
+}
+.dropzone:hover, .dropzone.drag { background: #fff; border-color: var(--orange); }
+.dropzone:focus-within { outline: 3px solid var(--orange); outline-offset: 2px; }
+.dz-title { margin-top: 8px; font-size: 17px; font-weight: 700; }
+.dz-sub { font-size: 14px; color: var(--muted); }
+.dz-sub strong { color: var(--orange-text); }
+.error { margin-top: 10px; font-size: 14px; font-weight: 600; color: #B91C1C; }
+
+/* Chat */
+.messages {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 16px; padding: 24px 20px;
+  scroll-behavior: smooth;
+}
+.msg {
+  max-width: 78%; padding: 12px 16px; font-size: 14.5px; line-height: 1.55;
+  overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.msg.bot { align-self: flex-start; background: var(--bg); border-radius: 16px 16px 16px 4px; }
+.msg.user { align-self: flex-end; background: var(--navy); color: #fff; border-radius: 16px 16px 4px 16px; }
+
+.typing { display: inline-flex; gap: 5px; padding: 16px; }
+.typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite ease-in-out; }
+.typing span:nth-child(2) { animation-delay: .15s; }
+.typing span:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .typing span { animation: none; opacity: .6; }
+  .messages { scroll-behavior: auto; }
+}
+
+.chat-form {
+  flex: none; display: flex; gap: 10px; padding: 16px 20px;
+  background: var(--surface-2); border-top: 1px solid var(--line);
+}
+.chat-form input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 16px;
+  font: inherit; font-size: 14.5px; color: var(--navy);
+  background: #fff; border: 1.5px solid #AEB9CE; border-radius: 10px;
+}
+.chat-form input::placeholder { color: #5B6985; }
+.chat-form input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(249,115,22,.3); }
+.chat-form button {
+  flex: none; height: 48px; padding: 0 26px; cursor: pointer;
+  font: inherit; font-size: 14.5px; font-weight: 700; color: var(--navy);
+  background: var(--orange); border: 0; border-radius: 10px;
+}
+.chat-form button:hover:not(:disabled) { background: #EA6A0A; }
+.chat-form button:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.chat-form button:disabled { background: #F8C9A0; cursor: not-allowed; }
+
+/* Assistant reply: citations + reasoning */
+.msg.rich { white-space: normal; max-width: 86%; }
+.msg.rich .answer { white-space: pre-wrap; }
+.sub-label {
+  margin: 14px 0 6px; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.citation {
+  margin: 0 0 8px; padding: 8px 12px; font-size: 13.5px; line-height: 1.5;
+  background: #fff; border-left: 3px solid var(--orange); border-radius: 0 8px 8px 0;
+  color: var(--navy-2); white-space: pre-wrap;
+}
+.reasoning { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.msg.error-msg { background: #FEE2E2; color: #7F1D1D; }
+
+/* Small screens: keep panels usable */
+@media (max-width: 760px) {
+  body { overflow: auto; height: auto; min-height: 100%; }
+  .tagline { display: none; }
+  .layout { grid-template-columns: 1fr; }
+  .panel { height: 80vh; }
+}
