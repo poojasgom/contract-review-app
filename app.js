@@ -16,9 +16,14 @@
   var ready = false;     // true once the current contract is indexed
   var ingesting = false;
   var pending = false;
+  var contractName = null;
 
-  var INGEST_URL = 'https://usnikesh.app.n8n.cloud/webhook-test/d487554e-506e-45a2-8b66-8b65b48b8e42';
-  var CHAT_URL = 'https://usnikesh.app.n8n.cloud/webhook-test/4f1d5804-70d3-43a7-ac13-41979289449c';
+  var config = window.APP_CONFIG || {}; // set in config.js
+
+  function postWebhook(url, body) {
+    if (!url) return Promise.reject(new Error('A webhook URL is missing. Check config.js.'));
+    return fetch(url, { method: 'POST', body: body });
+  }
 
   function formatSize(bytes) {
     if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
@@ -46,7 +51,7 @@
 
     var fd = new FormData();
     fd.append('data', file, file.name);
-    fetch(INGEST_URL, { method: 'POST', body: fd })
+    postWebhook(config.INGEST_URL, fd)
       .then(function (res) {
         if (!res.ok) throw new Error('The webhook returned an error (' + res.status + ').');
         ready = true;
@@ -82,6 +87,7 @@
     fileSize.textContent = formatSize(file.size);
     chip.hidden = false;
     replaceBtn.hidden = false;
+    openContract(window.contractNameFrom(file.name));
     ingest(file);
   }
 
@@ -110,17 +116,22 @@
 
   function scrollToEnd() { messages.scrollTop = messages.scrollHeight; }
 
-  function addMessage(text, who) {
+  function buildMessage(text, who) {
     var div = document.createElement('div');
     div.className = 'msg ' + who;
     div.textContent = text;
+    return div;
+  }
+
+  function addMessage(text, who) {
+    var div = buildMessage(text, who);
     messages.appendChild(div);
     scrollToEnd();
     return div;
   }
 
   // Assistant reply: response, then citations and reasoning beneath it
-  function addAssistantReply(data) {
+  function buildReply(data) {
     var div = document.createElement('div');
     div.className = 'msg bot rich';
 
@@ -152,9 +163,38 @@
       r.textContent = data.reasoning;
       div.appendChild(r);
     }
+    return div;
+  }
 
-    messages.appendChild(div);
+  function addAssistantReply(data) {
+    messages.appendChild(buildReply(data));
     scrollToEnd();
+  }
+
+  // A saved row rendered exactly like a live question and answer
+  function turnNodes(row) {
+    return [
+      buildMessage(row.question, 'user'),
+      buildReply({ response: row.response, citation: row.citation || [], reasoning: row.reasoning || '' })
+    ];
+  }
+  window.chatUI = { turnNodes: turnNodes };
+
+  // Switching contracts starts a fresh thread, then restores that contract's saved messages
+  function openContract(name) {
+    if (name === contractName) return;
+    contractName = name;
+    while (messages.children.length > 1) messages.removeChild(messages.lastChild); // keep the greeting
+    var greeting = messages.firstElementChild;
+    window.db.conversation(name)
+      .then(function (rows) {
+        if (name !== contractName) return;
+        var saved = document.createDocumentFragment();
+        rows.forEach(function (row) { saved.append.apply(saved, turnNodes(row)); });
+        messages.insertBefore(saved, greeting.nextSibling);
+        scrollToEnd();
+      })
+      .catch(function (err) { console.warn('Previous messages were not loaded:', err.message); });
   }
 
   // Validate and normalise the webhook JSON
@@ -173,7 +213,7 @@
   function askWebhook(message) {
     var fd = new FormData();
     fd.append('message', message);
-    return fetch(CHAT_URL, { method: 'POST', body: fd }).then(function (res) {
+    return postWebhook(config.CHAT_URL, fd).then(function (res) {
       return res.text().then(function (text) {
         if (!res.ok) throw new Error('The webhook returned an error (' + res.status + ').');
         try { return normalise(JSON.parse(text)); }
@@ -213,11 +253,20 @@
     pending = true;
     updateChat();
     var typing = showTyping();
+    var askedAbout = contractName || 'Untitled contract';
 
     askWebhook(text)
       .then(function (data) {
         typing.remove();
-        addAssistantReply(data);
+        // The contract may have been replaced while waiting; save it under the one asked about
+        if (askedAbout === (contractName || 'Untitled contract')) addAssistantReply(data);
+        window.db.saveChat({ // not awaited: saving never delays or breaks the chat
+          contract_name: askedAbout,
+          question: text,
+          response: data.response,
+          citation: data.citation.length ? data.citation : null,
+          reasoning: data.reasoning || null
+        });
       })
       .catch(function (err) {
         typing.remove();

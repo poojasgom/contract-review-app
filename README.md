@@ -26,11 +26,22 @@ python -m http.server 8765
 
 Then open http://localhost:8765.
 
+## Supabase setup
+
+Feedback and chat history are stored in Supabase.
+
+1. Copy `config.example.js` to `config.js`.
+2. Fill in your Supabase URL, anon (publishable) key and both webhook URLs. Git ignores `config.js`.
+
+Never use a `service_role` or secret key: `config.js` is served to the browser.
+
+The database needs the tables `feedback` and `chat_messages` and the view `chat_history`, with row level security: anyone can insert into both tables and read chat messages; nobody can read feedback or update or delete rows. There is no login, so **saved chats are visible to anyone who can open the app**.
+
 ## Webhook setup
 
 The app uses two n8n webhooks. Both receive a `POST` with `multipart/form-data`.
 
-| Webhook   | When it is called          | Field     | Content                  | URL constant in `app.js` |
+| Webhook   | When it is called          | Field     | Content                  | Setting in `config.js` |
 |-----------|----------------------------|-----------|--------------------------|--------------------------|
 | Ingestion | once, right after upload   | `data`    | the PDF (binary)         | `INGEST_URL`             |
 | Chat      | on every message           | `message` | the user's chat question | `CHAT_URL`               |
@@ -51,10 +62,14 @@ The chat webhook must return JSON in this shape:
 
 If the contract doesn't contain the answer, `response` is `"This information is not mentioned in the contract."`, `citation` is `[]` and `reasoning` is `""`.
 
-To use your own webhooks, change `INGEST_URL` and `CHAT_URL` at the top of `app.js`. Make sure both n8n Webhook nodes allow this page's origin under its CORS option, and use the production URL (not `webhook-test`) once the workflows are active.
+To use your own webhooks, set `INGEST_URL` and `CHAT_URL` in `config.js`. Make sure both n8n Webhook nodes allow this page's origin under its CORS option, and use the production URL (not `webhook-test`) once the workflows are active.
 
 ## Files
 
 - `index.html` – page structure
 - `styles.css` – design system styling
+- `supabase.js` – database reads and writes
+- `history.js` – chat history view
+- `feedback.js` – feedback form
+- `config.example.js` – template for your local `config.js`
 - `app.js` – upload, indexing, preview and chat logic
