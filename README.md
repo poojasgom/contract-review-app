@@ -1,6 +1,6 @@
 # Contract Review App
 
-A simple web app for asking questions about a contract. Upload a PDF, read it on the left, and chat about it on the right. Answers come from an n8n webhook and are based only on the uploaded contract.
+A simple web app for asking questions about a contract. Upload a PDF, read it on the left, and chat about it on the right. Answers come from n8n workflows and are based only on the uploaded contract.
 
 Built with plain HTML, CSS and JavaScript. No frameworks, no npm, no build step.
 
@@ -8,9 +8,10 @@ Built with plain HTML, CSS and JavaScript. No frameworks, no npm, no build step.
 
 - **Two-column layout:** contract preview on the left, chat on the right. Each panel scrolls on its own.
 - **PDF upload:** click to browse or drag and drop. The PDF shows in your browser's built-in viewer, and you can replace it at any time.
-- **Chat with the contract:** your question and the PDF are sent to an n8n webhook.
+- **Indexing on upload:** the PDF is sent once to an ingestion webhook. Chat stays locked until indexing succeeds.
+- **Chat with the contract:** each question is sent on its own to a chat webhook.
 - **Cited answers:** each reply shows the answer, the supporting clauses (citations), and a short reasoning note.
-- **Clear states:** typing indicator while waiting, plus messages for missing uploads, network errors and invalid replies.
+- **Clear states:** typing indicator while waiting, plus messages for indexing failures, network errors and invalid replies.
 
 ## Run locally
 
@@ -27,14 +28,18 @@ Then open http://localhost:8765.
 
 ## Webhook setup
 
-The app posts a `multipart/form-data` request with two fields:
+The app uses two n8n webhooks. Both receive a `POST` with `multipart/form-data`.
 
-| Field     | Content                    |
-|-----------|----------------------------|
-| `file`    | the uploaded PDF           |
-| `message` | the user's chat question   |
+| Webhook   | When it is called          | Field     | Content                  | URL constant in `app.js` |
+|-----------|----------------------------|-----------|--------------------------|--------------------------|
+| Ingestion | once, right after upload   | `data`    | the PDF (binary)         | `INGEST_URL`             |
+| Chat      | on every message           | `message` | the user's chat question | `CHAT_URL`               |
 
-The webhook must return JSON in this shape:
+Any successful (2xx) reply from the ingestion webhook unlocks the chat, so set it to respond after the last node finishes.
+
+The vector store behind the workflows is a single shared in-memory store that is cleared on every upload. Only one contract is loaded at a time, and there is no session or document ID.
+
+The chat webhook must return JSON in this shape:
 
 ```json
 {
@@ -46,10 +51,10 @@ The webhook must return JSON in this shape:
 
 If the contract doesn't contain the answer, `response` is `"This information is not mentioned in the contract."`, `citation` is `[]` and `reasoning` is `""`.
 
-To use your own webhook, change `WEBHOOK_URL` at the top of `app.js`. Make sure the n8n Webhook node allows this page's origin under its CORS option, and use the production URL (not `webhook-test`) once the workflow is active.
+To use your own webhooks, change `INGEST_URL` and `CHAT_URL` at the top of `app.js`. Make sure both n8n Webhook nodes allow this page's origin under its CORS option, and use the production URL (not `webhook-test`) once the workflows are active.
 
 ## Files
 
 - `index.html` – page structure
-- `styles.css` – navy and orange styling
-- `app.js` – upload, preview and chat logic
+- `styles.css` – design system styling
+- `app.js` – upload, indexing, preview and chat logic
