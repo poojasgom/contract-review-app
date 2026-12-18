@@ -12,10 +12,13 @@
   var input = document.getElementById('chat-input');
   var sendBtn = document.getElementById('send-btn');
   var currentUrl = null;
-  var currentFile = null;
+  var ingestStatus = document.getElementById('ingest-status');
+  var ready = false;     // true once the current contract is indexed
+  var ingesting = false;
   var pending = false;
 
-  var WEBHOOK_URL = 'https://usnikesh.app.n8n.cloud/webhook-test/cf5780bf-34f7-4715-895d-2c5d50cdaf28';
+  var INGEST_URL = 'https://usnikesh.app.n8n.cloud/webhook-test/d487554e-506e-45a2-8b66-8b65b48b8e42';
+  var CHAT_URL = 'https://usnikesh.app.n8n.cloud/webhook-test/4f1d5804-70d3-43a7-ac13-41979289449c';
 
   function formatSize(bytes) {
     if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
@@ -27,7 +30,42 @@
     uploadError.hidden = false;
   }
 
+  function setStatus(text, isError) {
+    ingestStatus.textContent = text;
+    ingestStatus.classList.toggle('failed', !!isError);
+    ingestStatus.hidden = !text;
+  }
+
+  // Send the PDF once, right after upload. Chat stays locked until it succeeds.
+  function ingest(file) {
+    ingesting = true;
+    ready = false;
+    replaceBtn.disabled = true; // one upload at a time: the store is shared
+    updateChat();
+    setStatus('Indexing contract…');
+
+    var fd = new FormData();
+    fd.append('data', file, file.name);
+    fetch(INGEST_URL, { method: 'POST', body: fd })
+      .then(function (res) {
+        if (!res.ok) throw new Error('The webhook returned an error (' + res.status + ').');
+        ready = true;
+        setStatus('');
+      })
+      .catch(function (err) {
+        var reason = err instanceof TypeError ? 'Could not reach the webhook.' : err.message;
+        setStatus('Indexing failed. ' + reason + ' Please upload the contract again.', true);
+      })
+      .then(function () {
+        ingesting = false;
+        replaceBtn.disabled = false;
+        updateChat();
+        if (ready) input.focus();
+      });
+  }
+
   function showFile(file) {
+    if (ingesting) return;
     uploadError.hidden = true;
     var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
     if (!isPdf) {
@@ -35,7 +73,6 @@
       return;
     }
     if (currentUrl) URL.revokeObjectURL(currentUrl);
-    currentFile = file;
     currentUrl = URL.createObjectURL(file);
     viewer.src = currentUrl;
     viewer.hidden = false;
@@ -45,6 +82,7 @@
     fileSize.textContent = formatSize(file.size);
     chip.hidden = false;
     replaceBtn.hidden = false;
+    ingest(file);
   }
 
   fileInput.addEventListener('change', function () {
@@ -132,11 +170,10 @@
     };
   }
 
-  function askWebhook(message, file) {
+  function askWebhook(message) {
     var fd = new FormData();
-    fd.append('file', file, file.name);
     fd.append('message', message);
-    return fetch(WEBHOOK_URL, { method: 'POST', body: fd }).then(function (res) {
+    return fetch(CHAT_URL, { method: 'POST', body: fd }).then(function (res) {
       return res.text().then(function (text) {
         if (!res.ok) throw new Error('The webhook returned an error (' + res.status + ').');
         try { return normalise(JSON.parse(text)); }
@@ -158,30 +195,26 @@
     return div;
   }
 
-  function updateSend() {
-    sendBtn.disabled = pending || !input.value.trim();
+  function updateChat() {
+    input.disabled = !ready;
+    sendBtn.disabled = !ready || pending || !input.value.trim();
   }
-  input.addEventListener('input', updateSend);
+  input.addEventListener('input', updateChat);
+  updateChat();
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var text = input.value.trim();
-    if (!text || pending) return;
+    if (!ready || !text || pending) return;
 
     addMessage(text, 'user');
     input.value = '';
 
-    if (!currentFile) {
-      addMessage('Please upload a PDF contract first, then ask your question again.', 'bot');
-      updateSend();
-      return;
-    }
-
     pending = true;
-    updateSend();
+    updateChat();
     var typing = showTyping();
 
-    askWebhook(text, currentFile)
+    askWebhook(text)
       .then(function (data) {
         typing.remove();
         addAssistantReply(data);
@@ -196,7 +229,7 @@
       })
       .then(function () {
         pending = false;
-        updateSend();
+        updateChat();
         input.focus();
       });
   });
